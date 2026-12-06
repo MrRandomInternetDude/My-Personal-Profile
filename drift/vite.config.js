@@ -1,0 +1,6 @@
+import { defineConfig } from 'vite'
+export default defineConfig({
+  base:'./',
+  optimizeDeps:{include:['three']},
+  build:{chunkSizeWarningLimit:580},
+})
