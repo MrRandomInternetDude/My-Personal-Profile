@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {stops,byId} from './career.js'
+import {stops,byId,stopForHash} from './career.js'
 import {spawn} from './drive.js'
 import './style.css'
 
@@ -26,7 +26,7 @@ function App(){
   const [seen,setSeen]=useState(new Set())
   const [recentStop,setRecentStop]=useState(null)
   const currentStop=telemetry.near||recentStop
-  const [active,setActive]=useState(byId[location.hash.slice(1)]||null)
+  const [active,setActive]=useState(()=>stopForHash(location.hash))
   const [fallback,setFallback]=useState(false),[ready,setReady]=useState(false)
   const [touch,setTouch]=useState(false)
   useEffect(()=>{

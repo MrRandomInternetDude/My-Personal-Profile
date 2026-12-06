@@ -8,3 +8,9 @@ export const stops = [
   {id:'github',name:'GitHub Pit Stop',label:'GITHUB ACHIEVEMENT',color:'#fff4a3',x:0,z:-32,meta:'GitHub Achievement · 2020',title:'Arctic Code Vault Contributor',summary:'GitHub recognized my contributions to repositories included in the 2020 GitHub Archive Program.',tags:['Open source','GitHub Archive Program'],links:[{label:'View achievement on GitHub',href:'https://github.com/MrRandomInternetDude?achievement=arctic-code-vault-contributor&tab=achievements'},{label:'Browse my public repositories',href:'https://github.com/MrRandomInternetDude?tab=repositories'}]},
 ]
 export const byId = Object.fromEntries(stops.map(s=>[s.id,s]))
+
+export function stopForHash(hash){
+  if(typeof hash!=='string'||!hash.startsWith('#'))return null
+  const id=hash.slice(1)
+  return Object.hasOwn(byId,id)?byId[id]:null
+}
