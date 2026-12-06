@@ -5,7 +5,7 @@ import {spawn} from './drive.js'
 import './style.css'
 
 function MiniMap({telemetry,seen}){
-  return <svg className="map" viewBox="-79 -79 158 158" role="img" aria-label="City map showing your car and six career stops"><rect x="-79" y="-79" width="158" height="158" rx="5" className="map-bg"/>
+  return <svg className="map" viewBox="-79 -79 158 158" role="img" aria-label="City map showing your car and the career stops"><rect x="-79" y="-79" width="158" height="158" rx="5" className="map-bg"/>
     {[-64,-32,0,32,64].map(n=><path key={n} d={`M ${n} -75 V 75 M -75 ${n} H 75`} className="map-road"/>)}
     {stops.map((s,i)=><g key={s.id}><circle cx={s.x} cy={s.z} r="6.7" fill={seen.has(s.id)?s.color:'#171823'} stroke={s.color} strokeWidth="1.2"/><text x={s.x} y={s.z+.3} fill={seen.has(s.id)?'#10121a':s.color}>{i+1}</text></g>)}
     <path d="M 0 -5 L 3.6 3.6 L 0 2 L -3.6 3.6 Z" fill="white" stroke="#090912" strokeWidth="1" transform={`translate(${telemetry.x} ${telemetry.z}) rotate(${telemetry.heading*180/Math.PI})`}/>
@@ -85,14 +85,14 @@ function App(){
         <div className="intro"><div className="kicker">THE DRIVER</div><h2>Hey, I’m Joseph.</h2><p>I’m a platform engineer in Tampa, Florida. I build infrastructure automation, safer software releases, and AI tools that help engineering teams work. Drive up to any neon marker to see what I do, or open a stop directly.</p><a className="profile-link" href="https://www.linkedin.com/in/joseph-i-rivera/" target="_blank" rel="noopener noreferrer">LinkedIn profile <span aria-hidden="true">↗</span></a></div>
       </div>
       <aside className="route" id="route">
-        <div className="route-title"><div><div className="kicker">YOUR ROUTE</div><h2>Career stops</h2></div><span title="Checkpoints visited by driving">{seen.size}/6</span></div>
+        <div className="route-title"><div><div className="kicker">YOUR ROUTE</div><h2>Career stops</h2></div><span title="Checkpoints visited by driving">{seen.size}/{stops.length}</span></div>
         <MiniMap telemetry={telemetry} seen={seen}/>
         <ol className="stops">{stops.map((s,i)=><li key={s.id}><button onClick={e=>open(s.id,e.currentTarget)} style={{'--accent':s.color}}><span className="stop-number">{seen.has(s.id)?'✓':String(i+1).padStart(2,'0')}</span><span><strong>{s.name}</strong><small>{s.label}</small></span><span className="stop-arrow" aria-hidden="true">↗</span></button></li>)}</ol>
       </aside>
     </section>
     <footer>JOSEPH RIVERA <span>TAMPA, FL</span> <span>ORIGINAL 3D PORTFOLIO</span></footer>
     <dialog ref={modal} aria-labelledby="card-title" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===modal.current)close()}}>
-      {active&&<article style={{'--accent':active.color}}><div className="card-top"><span className="kicker">{active.name} / {active.label}</span><button aria-label="Close career card" onClick={close} autoFocus>×</button></div><p className="card-meta">{active.meta}</p><h2 id="card-title">{active.title}</h2><p>{active.summary}</p><ul className="tags">{active.tags.map(t=><li key={t}>{t.trim()}</li>)}</ul><button className="return" onClick={close}>Back to circuit</button></article>}
+      {active&&<article style={{'--accent':active.color}}><div className="card-top"><span className="kicker">{active.name} / {active.label}</span><button aria-label="Close career card" onClick={close} autoFocus>×</button></div><p className="card-meta">{active.meta}</p><h2 id="card-title">{active.title}</h2><p>{active.summary}</p><ul className="tags">{active.tags.map(t=><li key={t}>{t.trim()}</li>)}</ul>{active.links&&<ul className="card-links">{active.links.map(link=><li key={link.href}><a href={link.href} target="_blank" rel="noopener noreferrer">{link.label} <span aria-hidden="true">↗</span></a></li>)}</ul>}<button className="return" onClick={close}>Back to circuit</button></article>}
     </dialog>
   </main>
 }

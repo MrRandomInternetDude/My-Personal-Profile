@@ -1,6 +1,6 @@
 # Nightshift Circuit
 
-Joseph Rivera’s portfolio as a 3D night-driving mini-game. It lives in this folder so the repository’s original portfolio is untouched. All buildings, signs, and the car are drawn locally. The résumé highlights are also available without driving or WebGL.
+Joseph Rivera’s portfolio as a 3D night-driving mini-game. It lives in this folder so the repository’s original portfolio is untouched. All buildings, signs, and the car are drawn locally. The résumé highlights and verified GitHub achievement are also available without driving or WebGL.
 
 ## Run on your computer
 

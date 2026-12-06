@@ -26,3 +26,10 @@ test('building footprints stop the car',()=>{
   for(let i=0;i<210;i++)advance(c,input,1/60,[{x:0,z:46,halfX:2,halfZ:3}])
   assert.ok(c.z>=49.85)
 })
+
+test('the GitHub Pit Stop is reachable along the central avenue',()=>{
+  const c=fresh()
+  let reached=false
+  for(let i=0;i<600;i++){advance(c,input,1/60);reached ||= checkpoint(c,stops)==='github'}
+  assert.ok(reached)
+})
