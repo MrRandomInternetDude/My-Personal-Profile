@@ -24,6 +24,8 @@ function App(){
   const viewport=useRef(null),engine=useRef(null),modal=useRef(null),trigger=useRef(null)
   const [telemetry,setTelemetry]=useState({...spawn,speed:0,near:null,drifting:false})
   const [seen,setSeen]=useState(new Set())
+  const [recentStop,setRecentStop]=useState(null)
+  const currentStop=telemetry.near||recentStop
   const [active,setActive]=useState(byId[location.hash.slice(1)]||null)
   const [fallback,setFallback]=useState(false),[ready,setReady]=useState(false)
   const [touch,setTouch]=useState(false)
@@ -36,8 +38,13 @@ function App(){
     return()=>{mounted=false;engine.current?.destroy();engine.current=null}
   },[])
   useEffect(()=>{
-    if(!telemetry.near)return
-    setSeen(prev=>prev.has(telemetry.near)?prev:new Set(prev).add(telemetry.near))
+    if(telemetry.near){
+      setRecentStop(telemetry.near)
+      setSeen(prev=>prev.has(telemetry.near)?prev:new Set(prev).add(telemetry.near))
+      return
+    }
+    const timer=setTimeout(()=>setRecentStop(null),3300)
+    return()=>clearTimeout(timer)
   },[telemetry.near])
   useEffect(()=>{
     const d=modal.current
@@ -47,12 +54,12 @@ function App(){
   useEffect(()=>{
     function key(e){
       if(e.altKey||e.ctrlKey||e.metaKey||modal.current?.open)return
-      if(e.key.toLowerCase()==='e'&&telemetry.near){e.preventDefault();open(telemetry.near,e.target)}
+      if(e.key.toLowerCase()==='e'&&currentStop){e.preventDefault();open(currentStop,e.target)}
       if(e.key.toLowerCase()==='r'&&!e.target.closest?.('button,a,input'))engine.current?.reset()
     }
     window.addEventListener('keydown',key)
     return()=>window.removeEventListener('keydown',key)
-  },[telemetry.near])
+  },[currentStop])
   function open(id,from){
     trigger.current=from
     setActive(byId[id])
@@ -74,13 +81,13 @@ function App(){
           <div className="screen-top"><span className="pill"><i/> NIGHT DRIVE</span><span className="pill odometer">{String(telemetry.speed).padStart(2,'0')} <small>KM/H</small></span></div>
           {!fallback&&!ready&&<p className="screen-info">Starting the circuit…</p>}
           {fallback&&<div className="screen-info"><strong>3D isn’t available in this browser.</strong><br/>You can still explore every career stop below.</div>}
-          {!fallback&&telemetry.near&&<button className="checkpoint" style={{'--accent':byId[telemetry.near].color}} onClick={e=>open(telemetry.near,e.currentTarget)}>{byId[telemetry.near].name} <kbd>E</kbd></button>}
+          {!fallback&&currentStop&&<button className="checkpoint" style={{'--accent':byId[currentStop].color}} onClick={e=>open(currentStop,e.currentTarget)}>{byId[currentStop].name} <kbd>E</kbd><span className="touch-open" aria-hidden="true">OPEN</span></button>}
           {!fallback&&<div className={`drift-badge ${telemetry.drifting?'lit':''}`}>DRIFT <strong>{telemetry.points.toLocaleString('en-US')}</strong></div>}
           {ready&&<Controls engine={engine}/>}
         </div>
-        <div className="under"><div className="keyboard"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>or arrows to drive</span><b>·</b><kbd>SPACE</kbd><span>drift</span></div><div className="tools">
+        <div className="under"><div className="touch-hint">Hold arrows to drive · Hold DRIFT while turning</div><div className="keyboard"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>or arrows to drive</span><b>·</b><kbd>SPACE</kbd><span>drift</span></div><div className="tools">
           <button onClick={()=>{setTouch(!touch);document.documentElement.classList.toggle('show-touch',!touch)}} aria-pressed={touch}>Touch controls</button>
-          <button onClick={()=>{engine.current?.reset();focusGame()}}>Reset car <kbd>R</kbd></button></div>
+          <button onClick={()=>{engine.current?.reset();setRecentStop(null);focusGame()}}>Reset car <kbd>R</kbd></button></div>
         </div>
         <div className="intro"><div className="kicker">THE DRIVER</div><h2>Hey, I’m Joseph.</h2><p>I’m a platform engineer in Tampa, Florida. I build infrastructure automation, safer software releases, and AI tools that help engineering teams work. Drive up to any neon marker to see what I do, or open a stop directly.</p><a className="profile-link" href="https://www.linkedin.com/in/joseph-i-rivera/" target="_blank" rel="noopener noreferrer">LinkedIn profile <span aria-hidden="true">↗</span></a></div>
       </div>
