@@ -1,0 +1,78 @@
+"""Build the public portfolio résumé: python3 build-public-resume.py."""
+from pathlib import Path
+from textwrap import wrap
+
+# Public résumé content only. Do not include private contact or internal details.
+lines = [
+    ('name', 'JOSEPH RIVERA'),
+    ('tag', 'PLATFORM ENGINEERING  /  DEVSECOPS  /  AGENTIC AI'),
+    ('location', 'Tampa, FL  |  LinkedIn: joseph-i-rivera  |  GitHub: MrRandomInternetDude'),
+    ('head', 'PROFESSIONAL SUMMARY'),
+    ('body', 'Platform engineer with 3+ years at DTCC building infrastructure, release, and security automation for regulated financial services. Builds agentic AI with Amazon Bedrock AgentCore and Kiro, with an emphasis on repeatable delivery, automated checks, and human approval for sensitive changes.'),
+    ('head', 'PROFESSIONAL EXPERIENCE'),
+    ('role', 'DTCC | Platform Engineering Senior Associate'),
+    ('location', 'Tampa, FL  |  Jan 2023 - Present'),
+    ('bullet', 'Built a Python-based analyst skill for a knowledge agent on Amazon Bedrock AgentCore, integrating the tools with AWS Lambda and validating them end to end.'),
+    ('bullet', 'Created a Kiro skill to convert legacy scheduler jobs into native Kubernetes job definitions and used it to complete a modernization pilot. Built tools for database schema conversion and technical documentation.'),
+    ('bullet', 'Wrote a DevOps AI agent blueprint with a versioned skill library, code-quality checks, and approval gates. Added guidance and hooks for running checks during development.'),
+    ('bullet', 'Triaged 26 static-analysis findings, fixed security weaknesses, and validated the changes with tests. Updated an automation delivery pipeline to release only CI-signed artifacts.'),
+    ('bullet', 'Developed and released Chef cookbooks across six environment tiers. Built Ansible Automation Platform playbooks, expanded change-record validation, and improved reliability of AWS deployment workflows.'),
+    ('bullet', 'Built Angular interfaces and Python services for engineering teams, including a disaster-recovery readiness dashboard. Wrote unit tests for 16 modules and supported migration to maintained automation.'),
+    ('head', 'TECHNICAL SKILLS'),
+    ('body', 'AI: Amazon Bedrock AgentCore, Kiro, AWS Lambda, Model Context Protocol, spec-driven development, agent guardrails.'),
+    ('body', 'Infrastructure and delivery: AWS, Terraform, Chef Infra, Ansible Automation Platform, Jenkins, Kubernetes, Git, CI/CD, code signing, and change control.'),
+    ('body', 'Development: Python, TypeScript, Angular, JavaScript, Node.js, Bash, Ruby, REST APIs, automated testing, and technical writing.'),
+    ('head', 'TRAINING & OPEN SOURCE'),
+    ('body', 'AWS Skill Builder: Building Production-Ready AI Agents with Amazon Bedrock AgentCore (10.5-hour course, 2026).'),
+    ('body', 'GitHub: Arctic Code Vault Contributor (2020 GitHub Archive Program).'),
+]
+
+font = {'name': ('F2', 28), 'tag': ('F2', 10), 'location': ('F1', 10),
+        'head': ('F2', 11), 'role': ('F2', 11), 'body': ('F1', 10.5), 'bullet': ('F1', 10.5)}
+leading = {'name': 26, 'tag': 18, 'location': 17, 'head': 18,
+           'role': 16, 'body': 14, 'bullet': 14}
+
+def pdf_string(value):
+    return value.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
+
+ops = []
+y = 742
+for kind, value in lines:
+    if kind == 'head':
+        y -= 12
+        ops.append(f'0.77 0.81 0.86 RG 0.6 w 48 {y + 10} m 564 {y + 10} l S')
+        y -= 6
+    face, size = font[kind]
+    color = '0.10 0.22 0.36' if kind in {'name', 'head', 'tag'} else '0.13 0.17 0.23'
+    parts = wrap(value, width=98 if kind == 'bullet' else 103, break_long_words=False)
+    for index, part in enumerate(parts):
+        x = 60 if kind == 'bullet' else 48
+        if kind == 'bullet' and index == 0:
+            ops.append(f'{color} rg 49 {y + 3} 3 3 re f')
+        ops.append(f'BT /{face} {size} Tf {color} rg 1 0 0 1 {x} {y} Tm ({pdf_string(part)}) Tj ET')
+        y -= leading[kind]
+    if kind in {'body', 'bullet'}:
+        y -= 4
+assert y > 40, 'Content overflows one page'
+
+stream = '\n'.join(ops).encode('ascii')
+objects = [
+    b'<< /Type /Catalog /Pages 2 0 R /Lang (en-US) >>',
+    b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>',
+    b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
+    b'<< /Length ' + str(len(stream)).encode() + b' >>\nstream\n' + stream + b'\nendstream',
+    b'<< /Title (Joseph Rivera - Resume) /Author (Joseph Rivera) >>',
+]
+pdf = bytearray(b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n')
+offsets = [0]
+for number, obj in enumerate(objects, 1):
+    offsets.append(len(pdf))
+    pdf.extend(f'{number} 0 obj\n'.encode() + obj + b'\nendobj\n')
+xref = len(pdf)
+pdf.extend(f'xref\n0 {len(offsets)}\n0000000000 65535 f \n'.encode())
+for offset in offsets[1:]:
+    pdf.extend(f'{offset:010} 00000 n \n'.encode())
+pdf.extend(f'trailer\n<< /Size {len(offsets)} /Root 1 0 R /Info 7 0 R >>\nstartxref\n{xref}\n%%EOF\n'.encode())
+Path(__file__).with_name('public').joinpath('joseph-rivera-resume.pdf').write_bytes(pdf)

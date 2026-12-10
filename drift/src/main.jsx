@@ -1,0 +1,145 @@
+import React,{useEffect,useRef,useState} from 'react'
+import {createRoot} from 'react-dom/client'
+import {stops,byId,stopForHash} from './career.js'
+import {spawn} from './drive.js'
+import {neutralThumb,thumbInput} from './thumb.js'
+import './style.css'
+
+function MiniMap({telemetry,seen}){
+  return <svg className="map" viewBox="-79 -79 158 158" role="img" aria-label="City map showing your car and the career stops"><rect x="-79" y="-79" width="158" height="158" rx="5" className="map-bg"/>
+    {[-64,-32,0,32,64].map(n=><path key={n} d={`M ${n} -75 V 75 M -75 ${n} H 75`} className="map-road"/>)}
+    {stops.map((s,i)=><g key={s.id}><circle cx={s.x} cy={s.z} r="6.7" fill={seen.has(s.id)?s.color:'#171823'} stroke={s.color} strokeWidth="1.2"/><text x={s.x} y={s.z+.3} fill={seen.has(s.id)?'#10121a':s.color}>{i+1}</text></g>)}
+    <path d="M 0 -5 L 3.6 3.6 L 0 2 L -3.6 3.6 Z" fill="white" stroke="#090912" strokeWidth="1" transform={`translate(${telemetry.x} ${telemetry.z}) rotate(${telemetry.heading*180/Math.PI})`}/>
+  </svg>
+}
+function App(){
+  const viewport=useRef(null),engine=useRef(null),modal=useRef(null),trigger=useRef(null)
+  const pointer=useRef(null),thumbMark=useRef(null)
+  const [telemetry,setTelemetry]=useState({...spawn,speed:0,near:null,drifting:false})
+  const [seen,setSeen]=useState(new Set())
+  const [recentStop,setRecentStop]=useState(null)
+  const currentStop=telemetry.near||recentStop
+  const [active,setActive]=useState(()=>stopForHash(location.hash))
+  const [fallback,setFallback]=useState(false),[ready,setReady]=useState(false)
+  const [touch,setTouch]=useState(()=>matchMedia('(any-pointer: coarse)').matches)
+  useEffect(()=>{
+    let mounted=true
+    import('./scene.js').then(({mountCircuit})=>{
+      if(!mounted)return
+      try{engine.current=mountCircuit(viewport.current,setTelemetry);engine.current.pause(Boolean(modal.current?.open));setReady(true)}catch{setFallback(true)}
+    }).catch(()=>mounted&&setFallback(true))
+    return()=>{mounted=false;engine.current?.destroy();engine.current=null}
+  },[])
+  useEffect(()=>{
+    if(telemetry.near){
+      setRecentStop(telemetry.near)
+      setSeen(prev=>prev.has(telemetry.near)?prev:new Set(prev).add(telemetry.near))
+      return
+    }
+    const timer=setTimeout(()=>setRecentStop(null),3300)
+    return()=>clearTimeout(timer)
+  },[telemetry.near])
+  useEffect(()=>{
+    const d=modal.current
+    if(active){clearThumb();if(!d.open)d.showModal();engine.current?.pause(true)}
+    else{if(d.open)d.close();engine.current?.pause(false)}
+  },[active])
+  useEffect(()=>{
+    function key(e){
+      if(e.altKey||e.ctrlKey||e.metaKey||modal.current?.open)return
+      if(e.key.toLowerCase()==='e'&&currentStop){e.preventDefault();open(currentStop,e.target)}
+      if(e.key.toLowerCase()==='r'&&!e.target.closest?.('button,a,input'))engine.current?.reset()
+    }
+    window.addEventListener('keydown',key)
+    return()=>window.removeEventListener('keydown',key)
+  },[currentStop])
+  function open(id,from){
+    trigger.current=from
+    setActive(byId[id])
+  }
+  function close(){
+    setActive(null)
+    requestAnimationFrame(()=>((trigger.current!==document.body&&trigger.current)||viewport.current)?.focus())
+  }
+  function focusGame(){viewport.current?.focus({preventScroll:true})}
+  function clearThumb(e){
+    const held=pointer.current
+    if(e&&held?.id!==e.pointerId)return
+    pointer.current=null
+    if(engine.current)Object.assign(engine.current.keys,neutralThumb)
+    if(thumbMark.current)thumbMark.current.hidden=true
+    if(held&&viewport.current?.hasPointerCapture(held.id))viewport.current.releasePointerCapture(held.id)
+  }
+  function readThumb(e){
+    const held=pointer.current
+    if(!held||held.id!==e.pointerId)return
+    const dx=e.clientX-held.x,dy=e.clientY-held.y
+    const control=thumbInput(dx,dy)
+    if(engine.current)Object.assign(engine.current.keys,control)
+    const mark=thumbMark.current
+    if(mark){
+      const distance=Math.hypot(dx,dy), ratio=distance>56?56/distance:1
+      mark.style.setProperty('--thumb-dx',`${dx*ratio}px`)
+      mark.style.setProperty('--thumb-dy',`${dy*ratio}px`)
+      mark.dataset.drift=control.brake?'true':'false'
+      mark.dataset.reverse=control.back>0?'true':'false'
+    }
+  }
+  function startThumb(e){
+    if(!touch&&e.pointerType!=='touch'&&e.pointerType!=='pen'){focusGame();return}
+    if(!ready||pointer.current||modal.current?.open||e.button!==0)return
+    if(!touch)setTouch(true)
+    e.preventDefault()
+    const area=e.currentTarget.getBoundingClientRect()
+    pointer.current={id:e.pointerId,x:e.clientX,y:e.clientY}
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const mark=thumbMark.current
+    if(mark){
+      mark.style.left=`${e.clientX-area.left}px`
+      mark.style.top=`${e.clientY-area.top}px`
+      mark.hidden=false
+    }
+    readThumb(e)
+  }
+  useEffect(()=>{
+    const reset=()=>clearThumb()
+    window.addEventListener('blur',reset)
+    document.addEventListener('visibilitychange',reset)
+    return()=>{window.removeEventListener('blur',reset);document.removeEventListener('visibilitychange',reset)}
+  },[])
+
+  return <main className="shell">
+    <header className="top">
+      <div className="brand"><span className="brand-icon" aria-hidden="true">JR</span><div><span className="kicker">JOSEPH RIVERA / PORTFOLIO</span><h1>NIGHTSHIFT <em>CIRCUIT</em></h1></div></div>
+      <a className="skip" href="#route">Skip to career stops ↓</a>
+    </header>
+    <section className="layout" aria-label="Portfolio circuit">
+      <div className="game-column">
+        <div className={`cabinet${touch?" thumb-enabled":""}`}>
+          <div className="view" ref={viewport} tabIndex="0" aria-label={touch?"Driving area: hold to accelerate, drag sideways to steer or drift, down to reverse":"Driving area, use W A S D or arrow keys"} onPointerDown={startThumb} onPointerMove={readThumb} onPointerUp={clearThumb} onPointerCancel={clearThumb} onLostPointerCapture={clearThumb}/>
+          <div className="thumb-mark" ref={thumbMark} hidden aria-hidden="true"><span/></div>
+          <div className="screen-top"><span className="pill"><i/> NIGHT DRIVE</span><span className="pill odometer">{String(telemetry.speed).padStart(2,'0')} <small>KM/H</small></span></div>
+          {!fallback&&!ready&&<p className="screen-info">Starting the circuit…</p>}
+          {fallback&&<div className="screen-info"><strong>3D isn’t available in this browser.</strong><br/>You can still explore every career stop below.</div>}
+          {!fallback&&currentStop&&<button className="checkpoint" style={{'--accent':byId[currentStop].color}} onClick={e=>open(currentStop,e.currentTarget)}>{byId[currentStop].name} <kbd>E</kbd><span className="touch-open" aria-hidden="true">OPEN</span></button>}
+          {!fallback&&<div className={`drift-badge ${telemetry.drifting?'lit':''}`}>DRIFT <strong>{telemetry.points.toLocaleString('en-US')}</strong></div>}
+        </div>
+        <div className={`under${touch?" thumb-under":""}`}>{touch&&<div className="touch-hint"><strong>Hold to drive</strong> · Drag to steer · Drag farther to drift <span>· Drag down to reverse</span></div>}<div className="keyboard"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>or arrows to drive</span><b>·</b><kbd>SPACE</kbd><span>drift</span></div><div className="tools">
+          <button onClick={()=>{clearThumb();setTouch(!touch)}} aria-pressed={touch}>Thumb controls</button>
+          <button onClick={()=>{clearThumb();engine.current?.reset();setRecentStop(null);if(!touch)focusGame()}}>Reset car <kbd>R</kbd></button></div>
+        </div>
+        <div className="intro"><div className="kicker">THE DRIVER</div><h2>Hey, I’m Joseph.</h2><p>I’m a platform engineer in Tampa, Florida. I build infrastructure automation, safer software releases, and AI tools that help engineering teams work. Drive up to any neon marker to see what I do, or open a stop directly.</p><div className="profile-actions"><a className="profile-link" href="https://www.linkedin.com/in/joseph-i-rivera/" target="_blank" rel="noopener noreferrer">LinkedIn profile <span aria-hidden="true">↗</span></a><a className="profile-link" href={`${import.meta.env.BASE_URL}joseph-rivera-resume.pdf`} download="Joseph-Rivera-Resume.pdf">Download résumé (PDF) <span aria-hidden="true">↓</span></a></div></div>
+      </div>
+      <aside className="route" id="route">
+        <div className="route-title"><div><div className="kicker">YOUR ROUTE</div><h2>Career stops</h2></div><span title="Checkpoints visited by driving">{seen.size}/{stops.length}</span></div>
+        <MiniMap telemetry={telemetry} seen={seen}/>
+        <ol className="stops">{stops.map((s,i)=><li key={s.id}><button onClick={e=>open(s.id,e.currentTarget)} style={{'--accent':s.color}}><span className="stop-number">{seen.has(s.id)?'✓':String(i+1).padStart(2,'0')}</span><span><strong>{s.name}</strong><small>{s.label}</small></span><span className="stop-arrow" aria-hidden="true">↗</span></button></li>)}</ol>
+      </aside>
+    </section>
+    <footer>JOSEPH RIVERA <span>TAMPA, FL</span> <span>ORIGINAL 3D PORTFOLIO</span></footer>
+    <dialog ref={modal} aria-labelledby="card-title" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===modal.current)close()}}>
+      {active&&<article style={{'--accent':active.color}}><div className="card-top"><span className="kicker">{active.name} / {active.label}</span><button aria-label="Close career card" onClick={close} autoFocus>×</button></div><p className="card-meta">{active.meta}</p><h2 id="card-title">{active.title}</h2><p>{active.summary}</p><ul className="tags">{active.tags.map(t=><li key={t}>{t.trim()}</li>)}</ul>{active.links&&<ul className="card-links">{active.links.map(link=><li key={link.href}><a href={link.href} target="_blank" rel="noopener noreferrer">{link.label} <span aria-hidden="true">↗</span></a></li>)}</ul>}<button className="return" onClick={close}>Back to circuit</button></article>}
+    </dialog>
+  </main>
+}
+createRoot(document.getElementById('root')).render(<App/>)
